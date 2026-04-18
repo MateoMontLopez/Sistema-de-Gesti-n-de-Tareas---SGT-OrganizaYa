@@ -18,6 +18,23 @@ $db = $database->getConnection();
 
 $method = $_SERVER['REQUEST_METHOD'];
 
+// Helper function for validation
+function validateTaskData($data) {
+    if (empty($data->title) || trim($data->title) === '') {
+        return "El título es obligatorio.";
+    }
+    if (strlen($data->title) > 255) {
+        return "El título excede el límite de 255 caracteres.";
+    }
+    if (!empty($data->due_date)) {
+        $date = DateTime::createFromFormat('Y-m-d', $data->due_date);
+        if (!$date || $date->format('Y-m-d') !== $data->due_date) {
+            return "El formato de la fecha límite no es válido (Debe ser YYYY-MM-DD).";
+        }
+    }
+    return null; // No errors
+}
+
 switch($method) {
     case 'GET':
         $query = "SELECT id, title, description, status, created_at, due_date FROM tasks ORDER BY created_at DESC";
@@ -35,71 +52,80 @@ switch($method) {
     case 'POST':
         $data = json_decode(file_get_contents("php://input"));
 
-        if(!empty($data->title)) {
-            $query = "INSERT INTO tasks (title, description, status, due_date) VALUES (:title, :description, :status, :due_date)";
-            $stmt = $db->prepare($query);
-
-            // sanitize
-            $title = htmlspecialchars(strip_tags($data->title));
-            $description = isset($data->description) ? htmlspecialchars(strip_tags($data->description)) : null;
-            $status = isset($data->status) ? htmlspecialchars(strip_tags($data->status)) : 'pendiente';
-            $due_date = !empty($data->due_date) ? htmlspecialchars(strip_tags($data->due_date)) : null;
-
-            $stmt->bindParam(":title", $title);
-            $stmt->bindParam(":description", $description);
-            $stmt->bindParam(":status", $status);
-            $stmt->bindParam(":due_date", $due_date);
-
-            if($stmt->execute()) {
-                http_response_code(201); // Created
-                $id = $db->lastInsertId();
-                // Fetch the created record to return to frontend
-                $query_fetch = "SELECT * FROM tasks WHERE id = :id";
-                $stmt_fetch = $db->prepare($query_fetch);
-                $stmt_fetch->bindParam(":id", $id);
-                $stmt_fetch->execute();
-                $new_task = $stmt_fetch->fetch(PDO::FETCH_ASSOC);
-
-                echo json_encode(array("message" => "Tarea creada.", "task" => $new_task));
-            } else {
-                http_response_code(503); // Service unavailable
-                echo json_encode(array("message" => "Incapaz de crear la tarea."));
-            }
-        } else {
+        $validationError = validateTaskData($data);
+        if ($validationError) {
             http_response_code(400); // Bad request
-            echo json_encode(array("message" => "Datos incompletos. Título es obligatorio."));
+            echo json_encode(array("message" => $validationError));
+            break;
+        }
+
+        $query = "INSERT INTO tasks (title, description, status, due_date) VALUES (:title, :description, :status, :due_date)";
+        $stmt = $db->prepare($query);
+
+        // sanitize
+        $title = htmlspecialchars(strip_tags($data->title));
+        $description = isset($data->description) ? htmlspecialchars(strip_tags($data->description)) : null;
+        $status = isset($data->status) ? htmlspecialchars(strip_tags($data->status)) : 'pendiente';
+        $due_date = !empty($data->due_date) ? htmlspecialchars(strip_tags($data->due_date)) : null;
+
+        $stmt->bindParam(":title", $title);
+        $stmt->bindParam(":description", $description);
+        $stmt->bindParam(":status", $status);
+        $stmt->bindParam(":due_date", $due_date);
+
+        if($stmt->execute()) {
+            http_response_code(201); // Created
+            $id = $db->lastInsertId();
+            $query_fetch = "SELECT * FROM tasks WHERE id = :id";
+            $stmt_fetch = $db->prepare($query_fetch);
+            $stmt_fetch->bindParam(":id", $id);
+            $stmt_fetch->execute();
+            $new_task = $stmt_fetch->fetch(PDO::FETCH_ASSOC);
+
+            echo json_encode(array("message" => "Tarea creada.", "task" => $new_task));
+        } else {
+            http_response_code(503); // Service unavailable
+            echo json_encode(array("message" => "Incapaz de crear la tarea. Inténtelo más tarde."));
         }
         break;
 
     case 'PUT':
         $data = json_decode(file_get_contents("php://input"));
 
-        if(!empty($data->id) && !empty($data->title)) {
-            $query = "UPDATE tasks SET title = :title, description = :description, status = :status, due_date = :due_date WHERE id = :id";
-            $stmt = $db->prepare($query);
-
-            $id = htmlspecialchars(strip_tags($data->id));
-            $title = htmlspecialchars(strip_tags($data->title));
-            $description = isset($data->description) ? htmlspecialchars(strip_tags($data->description)) : null;
-            $status = isset($data->status) ? htmlspecialchars(strip_tags($data->status)) : 'pendiente';
-            $due_date = !empty($data->due_date) ? htmlspecialchars(strip_tags($data->due_date)) : null;
-
-            $stmt->bindParam(":id", $id);
-            $stmt->bindParam(":title", $title);
-            $stmt->bindParam(":description", $description);
-            $stmt->bindParam(":status", $status);
-            $stmt->bindParam(":due_date", $due_date);
-
-            if($stmt->execute()) {
-                http_response_code(200);
-                echo json_encode(array("message" => "Tarea actualizada."));
-            } else {
-                http_response_code(503);
-                echo json_encode(array("message" => "Incapaz de actualizar la tarea."));
-            }
-        } else {
+        if (empty($data->id)) {
             http_response_code(400);
-            echo json_encode(array("message" => "Datos incompletos."));
+            echo json_encode(array("message" => "ID de tarea requerido para actualizar."));
+            break;
+        }
+
+        $validationError = validateTaskData($data);
+        if ($validationError) {
+            http_response_code(400); // Bad request
+            echo json_encode(array("message" => $validationError));
+            break;
+        }
+
+        $query = "UPDATE tasks SET title = :title, description = :description, status = :status, due_date = :due_date WHERE id = :id";
+        $stmt = $db->prepare($query);
+
+        $id = htmlspecialchars(strip_tags($data->id));
+        $title = htmlspecialchars(strip_tags($data->title));
+        $description = isset($data->description) ? htmlspecialchars(strip_tags($data->description)) : null;
+        $status = isset($data->status) ? htmlspecialchars(strip_tags($data->status)) : 'pendiente';
+        $due_date = !empty($data->due_date) ? htmlspecialchars(strip_tags($data->due_date)) : null;
+
+        $stmt->bindParam(":id", $id);
+        $stmt->bindParam(":title", $title);
+        $stmt->bindParam(":description", $description);
+        $stmt->bindParam(":status", $status);
+        $stmt->bindParam(":due_date", $due_date);
+
+        if($stmt->execute()) {
+            http_response_code(200);
+            echo json_encode(array("message" => "Tarea actualizada."));
+        } else {
+            http_response_code(503);
+            echo json_encode(array("message" => "Incapaz de actualizar la tarea."));
         }
         break;
 
