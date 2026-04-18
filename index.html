@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OrganizaYa - Gestión de Tareas</title>
+    <!-- Modern Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="background-effects">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>OrganizaYa S.A.S</h1>
+            <p>Digitalización de Gestión Operativa</p>
+        </header>
+
+        <section class="task-form glass-panel">
+            <h2>Nueva Tarea</h2>
+            <form id="todo-form">
+                <div class="input-group">
+                    <input type="text" id="title" placeholder="Título de la tarea" required>
+                </div>
+                <div class="input-group">
+                    <textarea id="description" placeholder="Descripción (opcional)"></textarea>
+                </div>
+                
+                <div class="form-row">
+                    <div class="input-group">
+                        <select id="status">
+                            <option value="pendiente">Pendiente</option>
+                            <option value="en progreso">En progreso</option>
+                            <option value="completada">Completada</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <input type="date" id="due_date">
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn-primary">Guardar Tarea</button>
+            </form>
+        </section>
+
+        <section class="task-list-container glass-panel">
+            <div class="list-header">
+                <h2>Mis Tareas</h2>
+                <div class="filters">
+                    <select id="filter-status" class="filter-select">
+                        <option value="all">Todos los estados</option>
+                        <option value="pendiente">Pendiente</option>
+                        <option value="en progreso">En progreso</option>
+                        <option value="completada">Completada</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="task-list">
+                <p class="empty-msg">No hay tareas registradas.</p>
+            </div>
+        </section>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
